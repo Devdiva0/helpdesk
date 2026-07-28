@@ -14,6 +14,15 @@ app.include_router(tickets.router, tags=["helpdesk"])
 app.include_router(admin.router, tags=["admin"])
 
 
+@app.get("/")
+def root():
+    return {
+        "message": "Helpdesk RL Environment API is running successfully!",
+        "docs": "/docs",
+        "health": "/health"
+    }
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
