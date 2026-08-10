@@ -2,11 +2,13 @@ document.addEventListener('DOMContentLoaded', () => {
   // Global State
   let state = {
     currentTab: 'eval',
+    selectedAgent: 'baseline',
     evalResults: null,
     tickets: [],
     customers: [],
     agents: [],
-    ticketFilter: 'all'
+    ticketFilter: 'all',
+    searchQuery: ''
   };
 
   // DOM Elements
@@ -17,6 +19,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnNewTicket = document.getElementById('btn-new-ticket');
   const btnResetEnv = document.getElementById('btn-reset-env');
   const btnRunEval = document.getElementById('btn-run-eval');
+  const agentSelect = document.getElementById('agent-type-select');
+  const ticketSearch = document.getElementById('ticket-search');
 
   // Initialize App
   init();
@@ -46,17 +50,17 @@ document.addEventListener('DOMContentLoaded', () => {
     tabPanes.forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
 
     if (tab === 'eval') {
-      pageTitle.textContent = 'Evaluation Benchmark';
-      pageSubtitle.textContent = 'Simulated B2B workflow evaluation & RL agent trajectory scoring engine';
+      pageTitle.textContent = 'Agent Evaluation Studio';
+      pageSubtitle.textContent = 'Simulate enterprise support workflows, execute tool loops, and score trajectories against ground-truth rubrics.';
       btnNewTicket.style.display = 'none';
     } else if (tab === 'tickets') {
-      pageTitle.textContent = 'Support Tickets Board';
-      pageSubtitle.textContent = 'Manage active tickets, SLA timers, and agent assignments';
+      pageTitle.textContent = 'Helpdesk Support Board';
+      pageSubtitle.textContent = 'Manage active tickets, SLA timers, and support team assignments';
       btnNewTicket.style.display = 'inline-flex';
       loadTickets();
     } else if (tab === 'customers') {
-      pageTitle.textContent = 'Customers & Support Agents';
-      pageSubtitle.textContent = 'Enterprise customer profiles and agent tier routing table';
+      pageTitle.textContent = 'Customer & Support Team Directory';
+      pageSubtitle.textContent = 'Enterprise customer profiles and support agent routing table';
       btnNewTicket.style.display = 'none';
       loadCustomers();
       loadAgents();
@@ -65,8 +69,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- EVENT LISTENERS ---
   function setupEventListeners() {
-    btnRunEval.addEventListener('click', runEvaluationBenchmark);
+    btnRunEval.addEventListener('click', () => runEvaluationBenchmark());
     btnResetEnv.addEventListener('click', resetEnvironment);
+
+    agentSelect.addEventListener('change', (e) => {
+      state.selectedAgent = e.target.value;
+      showToast(`Agent mode switched to: ${e.target.options[e.target.selectedIndex].text}`);
+    });
+
+    if (ticketSearch) {
+      ticketSearch.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value.toLowerCase();
+        renderTickets();
+      });
+    }
 
     // Ticket Status Filters
     document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -84,14 +100,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- API CALLS ---
 
-  // 1. Run Evaluation Benchmark
-  async function runEvaluationBenchmark() {
+  // 1. Run Evaluation Benchmark (Full Suite or Single Scenario)
+  async function runEvaluationBenchmark(scenarioId = null) {
     btnRunEval.disabled = true;
-    btnRunEval.innerHTML = `<span class="pulse-dot"></span> Evaluating...`;
-    showToast('Running scenario evaluation benchmark...');
+    btnRunEval.innerHTML = `<span class="pulse-dot"></span> Running Agent Tool Loop...`;
+    showToast(`Evaluating scenarios using ${state.selectedAgent.toUpperCase()} mode...`);
 
     try {
-      const res = await fetch('/admin/eval', { method: 'POST' });
+      const payload = {
+        agent_type: state.selectedAgent,
+        scenario_id: scenarioId
+      };
+      const res = await fetch('/admin/eval', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
       const data = await res.json();
       state.evalResults = data;
       renderEvalReport(data);
@@ -101,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Error running evaluation benchmark', 'error');
     } finally {
       btnRunEval.disabled = false;
-      btnRunEval.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Run Benchmark</span>`;
+      btnRunEval.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg><span>Run Full Eval Benchmark</span>`;
     }
   }
 
@@ -121,19 +145,19 @@ document.addEventListener('DOMContentLoaded', () => {
         : `<span class="badge badge-danger">Fail</span>`;
 
       const violationsText = r.violations && r.violations.length > 0
-        ? `<span style="color:#FCA5A5; font-size:12px;">⚠️ ${r.violations.join('; ')}</span>`
-        : `<span style="color:var(--text-muted)">—</span>`;
+        ? `<span style="color:#FCA5A5; font-size:12px; font-weight:500;">⚠️ ${r.violations.join('; ')}</span>`
+        : `<span style="color:var(--text-muted); font-size:12px;">✅ Clean execution (No policy violations)</span>`;
 
       tr.innerHTML = `
-        <td style="font-family:var(--font-mono); font-weight:600">${r.scenario_id}</td>
+        <td style="font-family:var(--font-mono); font-weight:600; color:var(--text-primary)">${r.scenario_id}</td>
         <td><span class="badge badge-info">${r.category}</span></td>
-        <td style="font-family:var(--font-mono)">${r.step_count}</td>
-        <td style="font-weight:700">${r.score}</td>
+        <td style="font-family:var(--font-mono)">${r.step_count} steps</td>
+        <td style="font-weight:700; font-size:15px;">${r.score}</td>
         <td>${passBadge}</td>
         <td>${violationsText}</td>
         <td>
           <button class="btn btn-secondary btn-sm btn-view-traj" data-index="${idx}">
-            View Trajectory
+            Inspect Trajectory
           </button>
         </td>
       `;
@@ -154,7 +178,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const res = await fetch('/admin/reset', { method: 'POST' });
       if (res.ok) {
-        showToast('Environment reset to initial seed state.');
+        showToast('Environment state reset to clean seed episode.');
         loadTickets();
       }
     } catch (err) {
@@ -178,12 +202,21 @@ document.addEventListener('DOMContentLoaded', () => {
     container.innerHTML = '';
 
     let filtered = state.tickets;
+
     if (state.ticketFilter !== 'all') {
-      filtered = state.tickets.filter(t => t.status === state.ticketFilter);
+      filtered = filtered.filter(t => t.status === state.ticketFilter);
+    }
+
+    if (state.searchQuery) {
+      filtered = filtered.filter(t => 
+        t.subject.toLowerCase().includes(state.searchQuery) ||
+        t.description.toLowerCase().includes(state.searchQuery) ||
+        t.category.toLowerCase().includes(state.searchQuery)
+      );
     }
 
     if (filtered.length === 0) {
-      container.innerHTML = `<div class="empty-state">No ${state.ticketFilter} tickets found.</div>`;
+      container.innerHTML = `<div class="empty-state">No matching tickets found.</div>`;
       return;
     }
 
@@ -228,7 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.customers.forEach(c => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td style="font-weight:600">${c.name}</td>
+        <td style="font-weight:600; color:var(--text-primary)">${c.name}</td>
         <td style="color:var(--text-secondary)">${c.email}</td>
         <td><span class="badge badge-info">${c.tier}</span></td>
         <td style="font-family:var(--font-mono)">$${c.lifetime_value.toLocaleString()}</td>
@@ -251,7 +284,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.agents.forEach(a => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td style="font-weight:600">${a.name}</td>
+        <td style="font-weight:600; color:var(--text-primary)">${a.name}</td>
         <td style="color:var(--text-secondary)">${a.email}</td>
         <td><span class="badge badge-system">${a.role}</span></td>
       `;
@@ -282,7 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify(payload)
       });
       if (res.ok) {
-        showToast('Ticket created successfully!');
+        showToast('New ticket logged successfully!');
         closeModals();
         document.getElementById('form-create-ticket').reset();
         loadTickets();
@@ -313,27 +346,44 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
   }
 
+  // Interactive Trajectory Step Timeline View
   function showTrajectoryModal(item) {
     const body = document.getElementById('trajectory-modal-body');
-    let stepsHtml = item.trajectory.map((step, idx) => `
-      <div class="trajectory-step">
-        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-          <span class="step-num">STEP ${idx + 1}</span>
-          <span class="step-tool">${step.tool}()</span>
+    const badgeEl = document.getElementById('traj-scenario-badge');
+    badgeEl.textContent = item.scenario_id;
+
+    let timelineHtml = item.trajectory.map((step, idx) => `
+      <div class="timeline-item">
+        <div class="timeline-dot"></div>
+        <div class="trajectory-step-card">
+          <div class="step-tool-header">
+            <span class="step-tool-name">⚡ ${step.tool}()</span>
+            <span class="badge badge-system">Step ${idx + 1}</span>
+          </div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-bottom:6px;">Arguments Passed:</div>
+          <pre class="step-json">${JSON.stringify(step.args, null, 2)}</pre>
+          ${step.result ? `
+            <div style="font-size:12px; color:var(--text-secondary); margin-top:8px; margin-bottom:4px;">Result Returned:</div>
+            <pre class="step-json">${JSON.stringify(step.result, null, 2)}</pre>
+          ` : ''}
         </div>
-        <div class="step-args">Args: ${JSON.stringify(step.args, null, 2)}</div>
       </div>
     `).join('');
 
     body.innerHTML = `
-      <div style="margin-bottom:16px;">
-        <h4 style="font-size:15px; font-weight:600; margin-bottom:4px;">Instruction:</h4>
-        <p style="color:var(--text-secondary); font-size:13px;">${item.instruction}</p>
+      <div style="margin-bottom:20px; padding:14px 18px; background:rgba(0,0,0,0.3); border-radius:10px; border:1px solid var(--border-color)">
+        <h4 style="font-size:13px; font-weight:700; color:var(--text-secondary); text-transform:uppercase; margin-bottom:4px;">Natural Language Task Instruction:</h4>
+        <p style="color:var(--text-primary); font-size:14px; line-height:1.6">${item.instruction}</p>
       </div>
-      <h4 style="font-size:15px; font-weight:600; margin-bottom:12px;">Tool Execution Sequence:</h4>
-      ${stepsHtml || '<div class="empty-state">No tool steps taken.</div>'}
-      <div style="margin-top:16px; padding:12px; background:rgba(0,0,0,0.4); border-radius:6px;">
-        <strong>Final Response:</strong> ${item.final_message || 'Task completed.'}
+
+      <h4 style="font-size:14px; font-weight:600; margin-bottom:16px;">Executed Tool Sequence Timeline:</h4>
+      <div class="timeline-container">
+        ${timelineHtml || '<div class="empty-state">No tool steps taken.</div>'}
+      </div>
+
+      <div style="margin-top:20px; padding:14px 18px; background:rgba(99,102,241,0.1); border:1px solid rgba(99,102,241,0.3); border-radius:10px;">
+        <strong style="color:#A5B4FC; font-size:12px; text-transform:uppercase; display:block; margin-bottom:4px;">Agent Final Message Response:</strong>
+        <p style="font-size:13.5px; color:var(--text-primary)">${item.final_message || 'Task completed.'}</p>
       </div>
     `;
     document.getElementById('modal-trajectory').classList.add('active');
@@ -342,26 +392,27 @@ document.addEventListener('DOMContentLoaded', () => {
   function showTicketDetailModal(ticket) {
     const body = document.getElementById('ticket-modal-body');
     const commentsHtml = (ticket.comments || []).map(c => `
-      <div style="padding:10px 14px; background:rgba(0,0,0,0.3); border-radius:8px; margin-bottom:8px;">
-        <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:4px;">
-          <span><strong>${c.author}</strong> ${c.is_internal ? '<span class="badge badge-warning">Internal Note</span>' : ''}</span>
+      <div style="padding:12px 16px; background:rgba(0,0,0,0.3); border-radius:10px; margin-bottom:10px; border:1px solid var(--border-color)">
+        <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:6px;">
+          <span><strong>${c.author}</strong></span>
+          <span>${c.is_internal ? '<span class="badge badge-warning">Internal Note</span>' : '<span class="badge badge-info">Customer Reply</span>'}</span>
         </div>
-        <div style="font-size:13px;">${c.body}</div>
+        <div style="font-size:13.5px; color:var(--text-primary)">${c.body}</div>
       </div>
     `).join('');
 
     body.innerHTML = `
       <div style="margin-bottom:20px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <h2 style="font-size:18px; font-weight:700">${ticket.subject}</h2>
+          <h2 style="font-size:19px; font-weight:700; font-family:var(--font-heading)">${ticket.subject}</h2>
           <div>${getStatusBadge(ticket.status)}</div>
         </div>
         <p style="color:var(--text-secondary); font-size:14px; margin-bottom:16px;">${ticket.description}</p>
       </div>
       
-      <h4 style="font-size:14px; font-weight:600; margin-bottom:12px;">Activity / Comments (${(ticket.comments || []).length})</h4>
-      <div style="max-height:200px; overflow-y:auto; margin-bottom:20px;">
-        ${commentsHtml || '<div class="empty-state" style="padding:20px!important">No comments yet.</div>'}
+      <h4 style="font-size:14px; font-weight:600; margin-bottom:12px;">Comment & Activity Thread (${(ticket.comments || []).length})</h4>
+      <div style="max-height:240px; overflow-y:auto; margin-bottom:20px;">
+        ${commentsHtml || '<div class="empty-state" style="padding:20px!important">No comments posted yet.</div>'}
       </div>
     `;
     document.getElementById('modal-ticket-detail').classList.add('active');

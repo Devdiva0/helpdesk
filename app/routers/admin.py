@@ -5,10 +5,11 @@ rather than being a side effect of something else.
 """
 import os
 import dataclasses
-from fastapi import APIRouter
+from typing import Optional
+from fastapi import APIRouter, Body
 from app.seed import seed_environment
 from app.scenarios import build_scenarios
-from app.agent import get_agent
+from app.agent import get_agent, BaselineAgent, ClaudeAgent
 from app.evaluator import evaluate
 from app.tools import execute_tool
 
@@ -35,10 +36,26 @@ def _apply_setup(setup_name):
 
 
 @router.post("/admin/eval")
-def run_evaluation():
-    scenarios = build_scenarios()
-    agent = get_agent()
+def run_evaluation(payload: Optional[dict] = Body(None)):
+    agent_type = payload.get("agent_type") if payload else None
+    target_scenario_id = payload.get("scenario_id") if payload else None
+
+    if agent_type == "claude" and os.environ.get("ANTHROPIC_API_KEY"):
+        agent = ClaudeAgent()
+    elif agent_type == "baseline":
+        agent = BaselineAgent(carelessness=0.4)
+    else:
+        agent = get_agent()
+
     agent_name = type(agent).__name__
+    all_scenarios = build_scenarios()
+
+    if target_scenario_id:
+        scenarios = [s for s in all_scenarios if s.id == target_scenario_id]
+        if not scenarios:
+            scenarios = all_scenarios
+    else:
+        scenarios = all_scenarios
 
     results = []
     for scenario in scenarios:
