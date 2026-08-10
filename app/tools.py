@@ -8,9 +8,11 @@ matters: it means the "agent" only ever sees the same interface a human
 support engineer (or a browser-using agent) would see, so trajectories are
 transferable to real API-driven environments.
 """
+import os
 import httpx
 
-BASE_URL = "http://127.0.0.1:8000"
+PORT = os.environ.get("PORT", "8000")
+BASE_URL = os.environ.get("BASE_URL", f"http://127.0.0.1:{PORT}")
 
 TOOL_SCHEMAS = [
     {
@@ -151,7 +153,7 @@ def execute_tool(name: str, args: dict):
     if name == "close_ticket":
         return _patch(
             f"/tickets/{args['ticket_id']}/close",
-            {"resolution_summary": args["resolution_summary"]},
+            {"resolution_summary": args.get("resolution_summary", "Resolved")},
         )
     if name == "list_agents":
         return _get("/agents")
