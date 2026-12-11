@@ -752,6 +752,15 @@ body {
   animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.toast.toast-error {
+  border-color: var(--color-danger);
+  color: #FCA5A5;
+}
+
+.toast.toast-success {
+  border-color: var(--color-success);
+}
+
 @keyframes slideIn {
   from { transform: translateX(100%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }

@@ -15,6 +15,7 @@ Usage:
 """
 import json
 import os
+import sys
 import dataclasses
 import httpx
 from rich.console import Console
@@ -29,7 +30,7 @@ console = Console()
 RESULTS_PATH = "data/results/trajectories.jsonl"
 
 
-def apply_setup(setup_name, scenario_name_lookup):
+def apply_setup(setup_name):
     if setup_name == "existing_open_ticket_for_fatima":
         customers = execute_tool("search_customer", {"query": "Fatima"})
         if customers:
@@ -43,7 +44,15 @@ def apply_setup(setup_name, scenario_name_lookup):
 
 
 def main():
-    httpx.get(f"{BASE_URL}/health", timeout=5)  # fail fast if server isn't up
+    try:
+        health = httpx.get(f"{BASE_URL}/health", timeout=5)
+        health.raise_for_status()
+    except httpx.HTTPError as exc:
+        console.print(
+            f"[red]Cannot reach Helpdesk server at {BASE_URL}: {exc}[/red]\n"
+            "Start the server first: [bold]uvicorn app.main:app --port 8000[/bold]"
+        )
+        sys.exit(1)
 
     scenarios = build_scenarios()
     agent = get_agent()
@@ -54,9 +63,10 @@ def main():
 
     with open(RESULTS_PATH, "w") as f:
         for scenario in scenarios:
-            httpx.post(f"{BASE_URL}/admin/reset", timeout=10)
+            reset_resp = httpx.post(f"{BASE_URL}/admin/reset", timeout=10)
+            reset_resp.raise_for_status()
             if scenario.rubric.get("setup"):
-                apply_setup(scenario.rubric["setup"], None)
+                apply_setup(scenario.rubric["setup"])
 
             traj = agent.run(scenario)
             result = evaluate(scenario, traj)

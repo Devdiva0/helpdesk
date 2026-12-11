@@ -8,11 +8,30 @@ matters: it means the "agent" only ever sees the same interface a human
 support engineer (or a browser-using agent) would see, so trajectories are
 transferable to real API-driven environments.
 """
+import contextlib
+import contextvars
 import os
+from typing import Optional
 import httpx
 
 PORT = os.environ.get("PORT", "8000")
-BASE_URL = os.environ.get("BASE_URL", f"http://127.0.0.1:{PORT}")
+BASE_URL = os.environ.get("BASE_URL", f"http://127.0.0.1:{PORT}").rstrip("/")
+_override_base_url: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
+    "_override_base_url", default=None
+)
+
+
+@contextlib.contextmanager
+def override_base_url(url: str):
+    token = _override_base_url.set(url.rstrip("/"))
+    try:
+        yield
+    finally:
+        _override_base_url.reset(token)
+
+
+def _base_url() -> str:
+    return _override_base_url.get() or BASE_URL
 
 TOOL_SCHEMAS = [
     {
@@ -110,23 +129,30 @@ TOOL_SCHEMAS = [
 ]
 
 
+def _extract_detail(resp: httpx.Response):
+    try:
+        return resp.json().get("detail")
+    except ValueError:
+        return resp.text
+
+
 def _get(path, params=None):
-    r = httpx.get(f"{BASE_URL}{path}", params=params, timeout=10)
+    r = httpx.get(f"{_base_url()}{path}", params=params, timeout=10)
     r.raise_for_status()
     return r.json()
 
 
 def _post(path, json=None):
-    r = httpx.post(f"{BASE_URL}{path}", json=json, timeout=10)
+    r = httpx.post(f"{_base_url()}{path}", json=json, timeout=10)
     if r.status_code >= 400:
-        return {"error": r.status_code, "detail": r.json().get("detail")}
+        return {"error": r.status_code, "detail": _extract_detail(r)}
     return r.json()
 
 
 def _patch(path, json=None):
-    r = httpx.patch(f"{BASE_URL}{path}", json=json, timeout=10)
+    r = httpx.patch(f"{_base_url()}{path}", json=json, timeout=10)
     if r.status_code >= 400:
-        return {"error": r.status_code, "detail": r.json().get("detail")}
+        return {"error": r.status_code, "detail": _extract_detail(r)}
     return r.json()
 
 

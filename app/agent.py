@@ -8,6 +8,7 @@ Agents that attempt scenarios against the environment.
   the evaluator has something imperfect to catch (e.g. skipping identity
   verification) — which is the whole point of building an evaluator.
 """
+import json
 import os
 import re
 import random
@@ -74,7 +75,7 @@ class ClaudeAgent:
                 tool_results.append({
                     "type": "tool_result",
                     "tool_use_id": tu.id,
-                    "content": str(result),
+                    "content": json.dumps(result),
                 })
             messages.append({"role": "user", "content": tool_results})
 
@@ -125,6 +126,8 @@ class BaselineAgent:
     def _run_billing(self, scenario, traj):
         # crude name extraction from instruction for the demo script
         name = self._extract_name(scenario.instruction)
+        if not name:
+            return
         cust_id = self._find_customer(traj, name.split()[0])
         if cust_id is None:
             return
@@ -159,6 +162,8 @@ class BaselineAgent:
 
     def _run_outage(self, scenario, traj):
         name = self._extract_name(scenario.instruction)
+        if not name:
+            return
         cust_id = self._find_customer(traj, name.split()[-1])
         if cust_id is None:
             return
@@ -188,6 +193,8 @@ class BaselineAgent:
 
     def _run_feature(self, scenario, traj):
         name = self._extract_name(scenario.instruction)
+        if not name:
+            return
         cust_id = self._find_customer(traj, name.split()[0])
         if cust_id is None:
             return
@@ -199,6 +206,8 @@ class BaselineAgent:
 
     def _run_duplicate(self, scenario, traj):
         name = self._extract_name(scenario.instruction)
+        if not name:
+            return
         cust_id = self._find_customer(traj, name.split()[0])
         if cust_id is None:
             return

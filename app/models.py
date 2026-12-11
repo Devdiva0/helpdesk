@@ -7,12 +7,17 @@ system, including SLA timers and escalation state, so agent trajectories
 can be scored against genuine business rules rather than toy conditions.
 """
 import enum
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import (
     Column, Integer, String, Text, DateTime, ForeignKey, Enum, Boolean
 )
 from sqlalchemy.orm import relationship
 from app.database import Base
+
+
+def utcnow_naive() -> datetime:
+    """Return current UTC time as a naive datetime matching SQLAlchemy DateTime columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class Priority(str, enum.Enum):
@@ -69,7 +74,7 @@ class Ticket(Base):
     status = Column(Enum(TicketStatus), default=TicketStatus.open)
     assigned_agent_id = Column(Integer, ForeignKey("agents.id"), nullable=True)
 
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
     sla_due_at = Column(DateTime, nullable=True)
     first_response_at = Column(DateTime, nullable=True)
     escalated = Column(Boolean, default=False)
@@ -92,6 +97,6 @@ class Comment(Base):
     author = Column(String, nullable=False)
     body = Column(Text, nullable=False)
     is_internal = Column(Boolean, default=False)  # internal note vs customer-facing reply
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow_naive)
 
     ticket = relationship("Ticket", back_populates="comments")

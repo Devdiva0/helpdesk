@@ -43,7 +43,7 @@
           <label class="control-label">EVAL AGENT MODE</label>
           <select id="agent-type-select" class="form-control form-control-sm">
             <option value="baseline" selected>Baseline Agent (Offline Script)</option>
-            <option value="claude">Claude 3.5 Sonnet (API Key)</option>
+            <option value="claude">Claude Sonnet (API Key)</option>
           </select>
         </div>
         <button id="btn-reset-env" class="btn btn-secondary btn-block">
@@ -175,10 +175,10 @@
                 <table class="table">
                   <thead>
                     <tr>
+                      <th>ID</th>
                       <th>Customer Name</th>
                       <th>Email</th>
-                      <th>Tier</th>
-                      <th>LTV</th>
+                      <th>Plan Tier</th>
                     </tr>
                   </thead>
                   <tbody id="customers-table-body">
@@ -196,8 +196,8 @@
                 <table class="table">
                   <thead>
                     <tr>
+                      <th>ID</th>
                       <th>Agent Name</th>
-                      <th>Email</th>
                       <th>Role</th>
                     </tr>
                   </thead>
