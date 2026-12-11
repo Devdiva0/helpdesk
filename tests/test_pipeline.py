@@ -198,3 +198,13 @@ def test_load_env_reads_values_without_overriding(tmp_path, monkeypatch):
     assert os.environ.get("TEST_CUSTOM_KEY") == "abc123"
     assert os.environ.get("TEST_EXISTING_KEY") == "already_set"
     assert not os.environ.get("EMPTY_KEY")
+
+
+def test_tools_set_client_routes_in_process(isolated_app_client):
+    tools_mod.set_client(isolated_app_client)
+    try:
+        customers = tools_mod.execute_tool("search_customer", {"query": "Priya"})
+        assert len(customers) == 1
+        assert customers[0]["email"] == "priya.sharma@acmecorp.com"
+    finally:
+        tools_mod.set_client(None)

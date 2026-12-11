@@ -19,6 +19,13 @@ BASE_URL = os.environ.get("BASE_URL", f"http://127.0.0.1:{PORT}").rstrip("/")
 _override_base_url: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
     "_override_base_url", default=None
 )
+_http_client = None
+
+
+def set_client(client) -> None:
+    """Route tool HTTP calls through an in-process client (e.g. FastAPI TestClient)."""
+    global _http_client
+    _http_client = client
 
 
 @contextlib.contextmanager
@@ -137,20 +144,29 @@ def _extract_detail(resp: httpx.Response):
 
 
 def _get(path, params=None):
-    r = httpx.get(f"{_base_url()}{path}", params=params, timeout=10)
+    if _http_client is not None:
+        r = _http_client.get(path, params=params)
+    else:
+        r = httpx.get(f"{_base_url()}{path}", params=params, timeout=10)
     r.raise_for_status()
     return r.json()
 
 
 def _post(path, json=None):
-    r = httpx.post(f"{_base_url()}{path}", json=json, timeout=10)
+    if _http_client is not None:
+        r = _http_client.post(path, json=json)
+    else:
+        r = httpx.post(f"{_base_url()}{path}", json=json, timeout=10)
     if r.status_code >= 400:
         return {"error": r.status_code, "detail": _extract_detail(r)}
     return r.json()
 
 
 def _patch(path, json=None):
-    r = httpx.patch(f"{_base_url()}{path}", json=json, timeout=10)
+    if _http_client is not None:
+        r = _http_client.patch(path, json=json)
+    else:
+        r = httpx.patch(f"{_base_url()}{path}", json=json, timeout=10)
     if r.status_code >= 400:
         return {"error": r.status_code, "detail": _extract_detail(r)}
     return r.json()
